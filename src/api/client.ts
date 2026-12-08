@@ -1,22 +1,22 @@
 // src/api/client.ts
 import axios from 'axios';
 
-// On utilise l'URL de Render en production, et le proxy local en développement
 const baseURL = import.meta.env.PROD 
   ? 'https://me-inelect-ecommerce-api-v2.onrender.com' 
-  : 'http://localhost:8000';
+  : ''; // Vide en local pour laisser Vite faire le proxy
 
 export const apiClient = axios.create({
   baseURL: baseURL,
   headers: {
     'Content-Type': 'application/json',
   },
-  withCredentials: true, // Important pour les sessions/panier
+  withCredentials: true, 
+  timeout: 60000, 
 });
 
-// Optionnel : Intercepteur pour ajouter le Token si l'utilisateur est connecté
+// ⭐ L'intercepteur ajoute AUTOMATIQUEMENT le token s'il existe
 apiClient.interceptors.request.use((config) => {
-  const token = localStorage.getItem('authToken');
+  const token = localStorage.getItem('access_token');
   if (token && config.headers) {
     config.headers.Authorization = `Token ${token}`;
   }

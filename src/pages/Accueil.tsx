@@ -1,7 +1,9 @@
+// src/pages/Accueil.tsx
 import { useEffect, useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { useCart } from '@/context/CartContext';
+import { apiClient } from '@/api/client'; // ⭐ IMPORT AJOUTÉ
 
 interface Produit {
   id: number;
@@ -18,27 +20,22 @@ export default function Accueil() {
   const { ajouterAuPanier } = useCart();
 
   useEffect(() => {
-    fetch('/api/produits/')  // Attention : utilisez /panier/api/ si vos routes sont sous /panier/
-      .then((response) => {
-        if (!response.ok) {
-          return response.text().then((text) => {
-            throw new Error(`Erreur serveur ${response.status}: ${text.substring(0, 100)}`);
-          });
-        }
-        return response.json();
-      })
-      .then((data) => {
-        // Si l'API renvoie un objet avec 'articles', on prend les articles
-        const articles = data.articles || data;
+    const fetchProduits = async () => {
+      try {
+        // ⭐ UTILISATION DE APICLIENT AU LIEU DE FETCH
+        const response = await apiClient.get('/api/produits/');
+        const articles = response.data.articles || response.data;
         const dataArray = Array.isArray(articles) ? articles : [articles];
         setProduits(dataArray);
-        setChargement(false);
-      })
-      .catch((err) => {
+      } catch (err: any) {
         console.error("Erreur de chargement :", err);
-        setErreur(err.message);
+        setErreur(err.message || "Erreur de connexion au serveur.");
+      } finally {
         setChargement(false);
-      });
+      }
+    };
+
+    fetchProduits();
   }, []);
 
   if (chargement) {

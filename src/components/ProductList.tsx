@@ -1,8 +1,7 @@
 // src/components/ProductList.tsx
 import { useEffect, useState } from 'react';
-import { apiClient } from '../api/client';
+import { apiClient } from '@/api/client'; // ⭐ Corrigé ici
 
-// Types basés sur le sérialiseur par défaut de Django
 interface Produit {
   model: string;
   pk: number;
@@ -21,7 +20,6 @@ export default function ProductList() {
   useEffect(() => {
     const fetchProduits = async () => {
       try {
-        // Appel à l'API
         const response = await apiClient.get('/api/produits/');
         setProduits(response.data);
       } catch (err: any) {

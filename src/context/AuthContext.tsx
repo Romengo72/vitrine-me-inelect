@@ -1,6 +1,7 @@
+// src/context/AuthContext.tsx
 import { createContext, useState, useContext, useEffect } from 'react';
 import type { ReactNode } from 'react';
-import axios from 'axios';
+import { apiClient } from '@/api/client'; // ⭐ Import de apiClient
 
 interface User {
   id: number;
@@ -22,43 +23,39 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [token, setToken] = useState<string | null>(localStorage.getItem('access_token'));
   const [user, setUser] = useState<User | null>(null);
 
+  // On vérifie si l'utilisateur est toujours valide au chargement
   useEffect(() => {
     if (token) {
-      axios.defaults.headers.common['Authorization'] = `Token ${token}`;
-    } else {
-      delete axios.defaults.headers.common['Authorization'];
-    }
-  }, [token]);
-
-  useEffect(() => {
-    if (token) {
-      axios.get('/api/auth/user/')
+      apiClient.get('/api/auth/user/')
         .then(res => setUser(res.data))
         .catch(() => {
           localStorage.removeItem('access_token');
           setToken(null);
+          setUser(null);
         });
     }
   }, [token]);
 
   const login = async (username: string, password: string) => {
     try {
-      const response = await axios.post('/api/auth/login/', { username, password });
+      // ✅ Utilisation de apiClient
+      const response = await apiClient.post('/api/auth/login/', { username, password });
       const tokenValue = response.data.access || response.data.access_token || response.data.key;
+      
       localStorage.setItem('access_token', tokenValue);
       setToken(tokenValue);
-      axios.defaults.headers.common['Authorization'] = `Token ${tokenValue}`;
 
-      const userResponse = await axios.get('/api/auth/user/');
+      const userResponse = await apiClient.get('/api/auth/user/');
       setUser(userResponse.data);
 
+      // Fusion du panier anonyme si existant
       const panierId = localStorage.getItem('panier_id');
       if (panierId) {
         try {
-          await axios.post('/panier/api/fusion/', { panier_id: parseInt(panierId) });
+          await apiClient.post('/panier/api/fusion/', { panier_id: parseInt(panierId) });
           localStorage.removeItem('panier_id');
         } catch (err) {
-          console.warn("Fusion échouée", err);
+          console.warn("Fusion du panier échouée", err);
         }
       }
     } catch (error) {
@@ -69,7 +66,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const register = async (username: string, email: string, password1: string, password2: string) => {
     try {
-      await axios.post('/api/auth/registration/', { username, email, password1, password2 });
+      // ✅ Utilisation de apiClient
+      await apiClient.post('/api/auth/registration/', { username, email, password1, password2 });
     } catch (error) {
       console.error("Échec de l'inscription", error);
       throw error;
@@ -78,14 +76,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const logout = async () => {
     try {
-      await axios.post('/api/auth/logout/');
+      // ✅ Utilisation de apiClient
+      await apiClient.post('/api/auth/logout/');
     } catch (error) {
       console.warn("Erreur lors de la déconnexion", error);
     } finally {
       localStorage.removeItem('access_token');
       setToken(null);
       setUser(null);
-      delete axios.defaults.headers.common['Authorization'];
     }
   };
 

@@ -1,6 +1,7 @@
+// src/context/CartContext.tsx
 import { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import type { ReactNode } from 'react';
-import axios from 'axios';
+import { apiClient } from '@/api/client'; // ⭐ Import de apiClient
 
 interface ArticlePanier {
   id: number;
@@ -28,7 +29,8 @@ export function CartProvider({ children }: { children: ReactNode }) {
 
   const chargerPanier = useCallback(async () => {
     try {
-      const res = await axios.get('/panier/api/');
+      // ✅ Utilisation de apiClient
+      const res = await apiClient.get('/panier/api/');
       const data = res.data;
       setArticles(data.articles || []);
       setNombreArticles(data.nombre_articles || 0);
@@ -44,7 +46,8 @@ export function CartProvider({ children }: { children: ReactNode }) {
   const ajouterAuPanier = async (produitId: number) => {
     try {
       const panierId = localStorage.getItem('panier_id');
-      await axios.post('/panier/api/ajouter/', {
+      // ✅ Utilisation de apiClient
+      await apiClient.post('/panier/api/ajouter/', {
         produit_id: produitId,
         quantite: 1,
         panier_id: panierId ? parseInt(panierId) : undefined,
@@ -57,7 +60,8 @@ export function CartProvider({ children }: { children: ReactNode }) {
 
   const modifierQuantite = async (articleId: number, quantite: number) => {
     try {
-      await axios.put(`/panier/api/modifier/${articleId}/`, { quantite });
+      // ✅ Utilisation de apiClient
+      await apiClient.put(`/panier/api/modifier/${articleId}/`, { quantite });
       await chargerPanier();
     } catch (err) {
       console.error("Erreur lors de la modification", err);
@@ -66,7 +70,8 @@ export function CartProvider({ children }: { children: ReactNode }) {
 
   const supprimerArticle = async (articleId: number) => {
     try {
-      await axios.delete(`/panier/api/supprimer/${articleId}/`);
+      // ✅ Utilisation de apiClient
+      await apiClient.delete(`/panier/api/supprimer/${articleId}/`);
       await chargerPanier();
     } catch (err) {
       console.error("Erreur lors de la suppression", err);
