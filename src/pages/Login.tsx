@@ -1,3 +1,4 @@
+// src/pages/Login.tsx
 import { useState } from 'react';
 import { useAuth } from '@/context/AuthContext';
 import { useNavigate } from 'react-router-dom';
@@ -15,11 +16,26 @@ export default function Login() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
+
+    // ⭐ CRITIQUE : effacer tout ancien token avant le login
+    localStorage.removeItem('access_token');
+
     try {
       await login(username, password);
       navigate('/');
     } catch (err: any) {
-      setError(err.response?.data?.detail || 'Identifiants incorrects');
+      // ⭐ Afficher la VRAIE erreur Django (pas un message générique)
+      const data = err.response?.data;
+      if (data?.non_field_errors) {
+        setError(data.non_field_errors[0]);
+      } else if (data?.detail) {
+        setError(data.detail);
+      } else if (data && typeof data === 'object') {
+        const firstError = Object.values(data)[0];
+        setError(Array.isArray(firstError) ? firstError[0] : String(firstError));
+      } else {
+        setError('Identifiants incorrects ou serveur indisponible.');
+      }
     }
   };
 
@@ -30,7 +46,7 @@ export default function Login() {
           <CardTitle className="text-2xl text-center">Connexion</CardTitle>
         </CardHeader>
         <CardContent>
-          {error && <p className="text-red-500 text-sm mb-2">{error}</p>}
+          {error && <p className="text-red-500 text-sm mb-2 text-center">{error}</p>}
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
               <label className="block text-sm font-medium">Nom d'utilisateur</label>
@@ -53,7 +69,8 @@ export default function Login() {
             <Button type="submit" className="w-full">Se connecter</Button>
           </form>
           <p className="text-center text-sm mt-4">
-            Pas encore de compte ? <a href="/register" className="text-blue-600 hover:underline">S'inscrire</a>
+            Pas encore de compte ?{' '}
+            <a href="/register" className="text-blue-600 hover:underline">S'inscrire</a>
           </p>
         </CardContent>
       </Card>

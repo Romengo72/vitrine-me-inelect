@@ -1,12 +1,14 @@
 // src/context/AuthContext.tsx
-import { createContext, useState, useContext, useEffect } from 'react';
+import { createContext, useState, useContext, useEffect, useRef } from 'react';
 import type { ReactNode } from 'react';
-import { apiClient } from '@/api/client'; // ⭐ Import de apiClient
+import { apiClient } from '@/api/client';
 
 interface User {
-  id: number;
+  pk: number;        // ⭐ pk au lieu de id (format dj_rest_auth)
   username: string;
   email: string;
+  is_staff?: boolean;
+  is_superuser?: boolean;
 }
 
 interface AuthContextType {
@@ -22,9 +24,13 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [token, setToken] = useState<string | null>(localStorage.getItem('access_token'));
   const [user, setUser] = useState<User | null>(null);
+  
+  // ⭐ Verrou pour éviter le double fetch pendant le login
+  const isLoggingIn = useRef(false);
 
-  // On vérifie si l'utilisateur est toujours valide au chargement
   useEffect(() => {
+    if (isLoggingIn.current) return;
+
     if (token) {
       apiClient.get('/api/auth/user/')
         .then(res => setUser(res.data))
@@ -33,20 +39,25 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           setToken(null);
           setUser(null);
         });
+    } else {
+      setUser(null);
     }
   }, [token]);
 
   const login = async (username: string, password: string) => {
+    isLoggingIn.current = true;
     try {
-      // ✅ Utilisation de apiClient
       const response = await apiClient.post('/api/auth/login/', { username, password });
-      const tokenValue = response.data.access || response.data.access_token || response.data.key;
+      const tokenValue = response.data.key || response.data.access || response.data.access_token;
       
       localStorage.setItem('access_token', tokenValue);
-      setToken(tokenValue);
 
-      const userResponse = await apiClient.get('/api/auth/user/');
+      // Récupérer l'utilisateur AVANT de mettre à jour le token
+      const userResponse = await apiClient.get('/api/auth/user/', {
+        headers: { Authorization: `Token ${tokenValue}` },
+      });
       setUser(userResponse.data);
+      setToken(tokenValue);
 
       // Fusion du panier anonyme si existant
       const panierId = localStorage.getItem('panier_id');
@@ -58,25 +69,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           console.warn("Fusion du panier échouée", err);
         }
       }
-    } catch (error) {
-      console.error("Échec de la connexion", error);
-      throw error;
+    } finally {
+      isLoggingIn.current = false;
     }
   };
 
   const register = async (username: string, email: string, password1: string, password2: string) => {
-    try {
-      // ✅ Utilisation de apiClient
-      await apiClient.post('/api/auth/registration/', { username, email, password1, password2 });
-    } catch (error) {
-      console.error("Échec de l'inscription", error);
-      throw error;
-    }
+    await apiClient.post('/api/auth/registration/', { username, email, password1, password2 });
   };
 
   const logout = async () => {
     try {
-      // ✅ Utilisation de apiClient
       await apiClient.post('/api/auth/logout/');
     } catch (error) {
       console.warn("Erreur lors de la déconnexion", error);
@@ -87,10 +90,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   };
 
-  const value = { user, token, login, register, logout };
-
   return (
-    <AuthContext.Provider value={value}>
+    <AuthContext.Provider value={{ user, token, login, register, logout }}>
       {children}
     </AuthContext.Provider>
   );
@@ -98,8 +99,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
 export function useAuth() {
   const context = useContext(AuthContext);
-  if (!context) {
-    throw new Error("useAuth doit être utilisé à l'intérieur d'un AuthProvider");
-  }
+  if (!context) throw new Error("useAuth doit être utilisé à l'intérieur d'un AuthProvider");
   return context;
 }
