@@ -25,6 +25,14 @@ export function Footer() {
           >
             Support
           </a>
+          <a 
+  href="https://www.me-inelect-online.cm" 
+  target="_blank" 
+  rel="noopener noreferrer"
+  className="..."
+>
+  ← ME INELECT
+</a>
         </div>
         <p className="text-xs text-[#64748b]">2024 All rights reserved</p>
       </div>
